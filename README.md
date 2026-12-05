@@ -28,6 +28,25 @@ plate-recognition/
 
 ## Cài đặt & chạy
 
+**Cách nhanh nhất — script tự động:**
+
+```bash
+# Linux / macOS
+d bash setup.sh          # hoặc: bash setup.sh --cpu (nhẹ hơn ~4GB, chỉ dùng CPU)
+
+# Windows (double-click cũng được)
+setup.bat                # hoặc: setup.bat --cpu
+
+# Sau đó chạy app
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
+python app.py
+# → mở http://127.0.0.1:5000
+```
+
+Script tự động: tạo `.venv` → cài toàn bộ thư viện → xử lý xung đột OpenCV →
+kiểm tra import. Chạy lại nhiều lần không sao (bỏ qua bước tạo venv).
+
+**Hoặc cài thủ công:**
 ```bash
 # 1. Tạo môi trường ảo
 python -m venv .venv
