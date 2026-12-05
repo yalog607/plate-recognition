@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PlateScan — Nhận diện biển số xe từ ảnh</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@400..700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%232F9E68'/%3E%3Crect x='2' y='5' width='12' height='6' fill='%23FFF8E7'/%3E%3Crect x='3' y='6' width='2' height='4' fill='%231E6B45'/%3E%3Crect x='7' y='6' width='1' height='1' fill='%231E6B45'/%3E%3Crect x='10' y='6' width='1' height='2' fill='%231E6B45'/%3E%3Crect x='12' y='8' width='1' height='2' fill='%231E6B45'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon" id="icon-logo"></span>
+      <div class="brand-text">
+        <h1 class="brand-title">PLATE<span>SCAN</span></h1>
+        <p class="brand-sub">Nhận diện biển số xe từ ảnh · YOLOv8 + OpenCV</p>
+      </div>
+    </div>
+    <div class="status-badges">
+      <span class="badge" id="badge-model"><i class="dot dot-warn"></i> MODEL: …</span>
+      <span class="badge" id="badge-ocr"><i class="dot dot-warn"></i> OCR: …</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel upload-panel">
+      <div class="panel-head">
+        <span class="panel-icon" id="icon-upload"></span>
+        <h2>1 · TẢI ẢNH LÊN</h2>
+      </div>
+
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Chọn hoặc kéo thả ảnh">
+        <span class="drop-icon" id="icon-drop"></span>
+        <p class="drop-main">KÉO & THẢ ẢNH VÀO ĐÂY</p>
+        <p class="drop-sub">hoặc bấm để chọn file · JPG / PNG / WEBP · tối đa 10MB</p>
+        <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp" hidden />
+      </div>
+
+      <div class="preview-wrap" id="preview-wrap" hidden>
+        <div class="preview-frame">
+          <img id="preview-img" alt="Ảnh đã tải lên" />
+          <div class="scanline-anim" id="scanline" hidden></div>
+        </div>
+        <div class="preview-actions">
+          <button class="btn btn-primary" id="btn-detect">
+            <span class="btn-icon" id="icon-scan"></span> QUÉT BIỂN SỐ
+          </button>
+          <button class="btn btn-ghost" id="btn-clear">
+            <span class="btn-icon" id="icon-trash"></span> XÓA ẢNH
+          </button>
+        </div>
+        <p class="hint">💡 Mẹo: chụp thẳng biển số, đủ sáng, chữ không bị che để kết quả tốt nhất.</p>
+      </div>
+
+      <div class="samples">
+        <p class="samples-label">Ảnh mẫu:</p>
+        <div class="samples-row" id="samples-row"></div>
+      </div>
+    </section>
+
+    <section class="panel result-panel">
+      <div class="panel-head">
+        <span class="panel-icon" id="icon-result"></span>
+        <h2>2 · KẾT QUẢ</h2>
+        <label class="pixel-toggle" title="Xem ảnh theo phong cách pixel">
+          <input type="checkbox" id="pixel-mode" />
+          <span class="toggle-track"><span class="toggle-knob"></span></span>
+          PIXEL VIEW
+        </label>
+      </div>
+
+      <div class="empty-state" id="empty-state">
+        <div class="pixel-art-car" id="pixel-car"></div>
+        <p>Chưa có kết quả nào.</p>
+        <p class="empty-sub">Tải ảnh lên và bấm <strong>QUÉT BIỂN SỐ</strong> để bắt đầu.</p>
+      </div>
+
+      <div class="result-body" id="result-body" hidden>
+        <div class="result-grid">
+          <figure class="shot">
+            <img id="result-annotated" alt="Ảnh đã đánh dấu biển số" />
+            <figcaption><span class="tag tag-green">ĐÁNH DẤU</span></figcaption>
+          </figure>
+          <figure class="shot">
+            <img id="result-plate" alt="Ảnh vùng biển số" />
+            <figcaption><span class="tag tag-warm">VÙNG BIỂN SỐ</span></figcaption>
+          </figure>
+        </div>
+
+        <div class="text-display">
+          <p class="text-label">BIỂN SỐ NHẬN DIỆN</p>
+          <p class="plate-text" id="result-text">— — —</p>
+          <p class="plate-raw" id="result-raw"></p>
+        </div>
+
+        <div class="metrics">
+          <div class="metric">
+            <p class="metric-label">ĐỘ TIN CẬY DETECT</p>
+            <div class="conf-bar" id="conf-bar"></div>
+            <p class="metric-value" id="conf-value">0%</p>
+          </div>
+          <div class="metric">
+            <p class="metric-label">THỜI GIAN XỬ LÝ</p>
+            <p class="metric-big" id="metric-time">— ms</p>
+          </div>
+          <div class="metric">
+            <p class="metric-label">PHƯƠNG PHÁP</p>
+            <p class="metric-big" id="metric-method">—</p>
+          </div>
+        </div>
+
+        <div class="result-actions">
+          <button class="btn btn-primary" id="btn-download">
+            <span class="btn-icon" id="icon-download"></span> TẢI ẢNH KẾT QUẢ
+          </button>
+          <button class="btn btn-ghost" id="btn-again">
+            <span class="btn-icon" id="icon-refresh"></span> QUÉT ẢNH KHÁC
+          </button>
+        </div>
+      </div>
+
+      <div class="error-box" id="error-box" hidden></div>
+    </section>
+  </main>
+
+  <section class="panel pipeline-panel" id="pipeline-panel" hidden>
+    <div class="panel-head">
+      <span class="panel-icon" id="icon-pipe"></span>
+      <h2>QUY TRÌNH XỬ LÝ ẢNH</h2>
+    </div>
+    <div class="pipeline-row" id="pipeline-row"></div>
+  </section>
+
+  <section class="panel history-panel">
+    <div class="panel-head">
+      <span class="panel-icon" id="icon-history"></span>
+      <h2>LỊCH SỬ QUÉT</h2>
+      <button class="btn btn-tiny btn-ghost" id="btn-clear-history">XÓA HẾT</button>
+    </div>
+    <p class="history-empty" id="history-empty">Chưa có lịch sử nào trong phiên này.</p>
+    <ul class="history-list" id="history-list"></ul>
+  </section>
+
+  <footer class="footer">
+    <p>PLATESCAN v1.0 · Đồ án cuối kỳ · Nhận diện biển số xe bằng YOLOv8 fine-tuned + xử lý ảnh OpenCV</p>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/icons.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
