@@ -1,0 +1,9 @@
+flask>=3.0
+ultralytics>=8.2
+opencv-python-headless>=4.9
+numpy>=1.26
+pillow>=10.0
+
+# OCR (nen cai mot trong hai):
+easyocr>=1.7          # goi y: chinh xac tot, tu tai model lan dau chay
+# pytesseract>=0.3.10 # can cai them Tesseract binary (https://github.com/tesseract-ocr/tesseract)
